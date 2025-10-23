@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Size Growth Tracker</title>
+    <!-- Tailwind CSS CDN --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font --><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN for graphing --><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        .card { background-color: white; border-radius: 1rem; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+            font-weight: 600;
+        }
+        .tab-button.active {
+            background-color: #10b981; /* Emerald 500 */
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.5);
+        }
+        .tab-button:not(.active) {
+            color: #6b7280; /* Gray 500 */
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 min-h-screen">
+
+    <div class="max-w-4xl mx-auto">
+        
+        <!-- Agri Technovation Logo (Using a reliable placeholder) --><div class="flex justify-center mb-6">
+            <img 
+                src="https://placehold.co/200x80/10b981/ffffff?text=Agri-Technovation" 
+                alt="Agri Technovation Logo" 
+                class="rounded-lg h-20 w-auto shadow-md"
+            >
+        </div>
+
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Fruit size tracker 🍏</h1>
+
+        <!-- Notification/Message Box --><div id="message-box" class="hidden p-4 mb-6 text-sm card border border-green-400 bg-green-50 text-green-700" role="alert"></div>
+
+        <!-- Main Content Area --><!-- 0. Login/Profile ID View (UPDATED FOR PASSWORD) --><div id="view-login" class="card p-6 sm:p-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Set Your Profile ID and Password</h2>
+            <p class="text-gray-600 mb-6">Enter your unique Profile ID and the shared password to access your data.</p>
+            
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label for="profile-id-input" class="block text-sm font-medium text-gray-700">Profile ID</label>
+                    <input type="text" id="profile-id-input" placeholder="e.g., Joe-Smith-FarmA" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+                <!-- NEW PASSWORD FIELD --><div class="space-y-2">
+                    <label for="password-input" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password-input" placeholder="Enter password" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+            </div>
+
+            <button onclick="setProfileId()" class="mt-6 w-full py-3 px-4 bg-emerald-500 text-white font-semibold rounded-lg hover:bg-emerald-600 transition duration-150 shadow-md shadow-emerald-300">
+                Start Tracking
+            </button>
+        </div>
+
+
+        <!-- Tab Navigation (Hidden until login) --><div id="tab-navigation" class="hidden flex justify-center mb-6 space-x-4">
+            <button id="tab-log-btn" class="tab-button active" onclick="showView('log')">Log Measurement</button>
+            <button id="tab-chart-btn" class="tab-button" onclick="showView('chart')">View Growth Chart</button>
+        </div>
+        
+        <!-- 1. Log Measurement View --><div id="view-log" class="card p-6 sm:p-8 hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">New Measurement Entry</h2>
+            <div id="auth-info" class="text-sm text-gray-500 mb-4 p-2 bg-gray-100 rounded flex justify-between">
+                <div>
+                    <span class="font-bold">Active Profile:</span> <span id="profile-id-display" class="text-emerald-700 font-semibold">--</span>
+                </div>
+                <button onclick="logoutProfile()" class="text-red-500 hover:text-red-700 text-xs font-medium underline">Change Profile</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <!-- NEW Fruit Type Selection --><div class="space-y-2 col-span-1 md:col-span-1">
+                    <label for="fruit-type-select-log" class="block text-sm font-medium text-gray-700">Fruit Type</label>
+                    <select id="fruit-type-select-log" onchange="filterAndPopulateCultivars('log', this.value)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+                
+                <!-- Cultivar Selection --><div class="space-y-2 col-span-1 md:col-span-2">
+                    <label for="cultivar-select" class="block text-sm font-medium text-gray-700">Fruit Cultivar</label>
+                    <select id="cultivar-select" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        <!-- Options populated by JS --></select>
+                </div>
+
+                <!-- DAFB Input --><div class="space-y-2">
+                    <label for="dafb-input" class="block text-sm font-medium text-gray-700">Days After Full Bloom (DAFB)</label>
+                    <input type="number" id="dafb-input" placeholder="e.g., 75" min="1" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+
+                <!-- Size Input --><div class="space-y-2">
+                    <label for="size-input" class="block text-sm font-medium text-gray-700">Measured Size (mm)</label>
+                    <input type="number" id="size-input" placeholder="e.g., 55.2" step="0.1" min="0" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                </div>
+            </div>
+
+            <button onclick="logMeasurement()" class="mt-8 w-full py-3 px-4 bg-emerald-500 text-white font-semibold rounded-lg hover:bg-emerald-600 transition duration-150 shadow-md shadow-emerald-300">
+                Log Measurement
+            </button>
+        </div>
+
+        <!-- 2. View Growth Chart --><div id="view-chart" class="card p-6 sm:p-8 hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Actual vs. Target Growth</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                
+                <!-- NEW Chart Fruit Type Selector --><div class="space-y-2">
+                    <label for="fruit-type-select-chart" class="block text-sm font-medium text-gray-700 mb-2">Select Fruit Type</label>
+                    <select id="fruit-type-select-chart" onchange="filterAndPopulateCultivars('chart', this.value)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+
+                <!-- Chart Cultivar Selector --><div class="space-y-2 col-span-1 md:col-span-2">
+                    <label for="chart-cultivar-select" class="block text-sm font-medium text-gray-700 mb-2">Select Cultivar to View</label>
+                    <select id="chart-cultivar-select" onchange="renderChart()" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 shadow-sm">
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- Chart Canvas --><div class="mt-6 bg-white p-4 rounded-lg border border-gray-200">
+                <canvas id="growthChart"></canvas>
+            </div>
+
+            <!-- Last 10 Logged Entries Table --><h3 class="text-lg font-semibold text-gray-700 mt-8 mb-4">Last 10 Logged Entries (<span id="table-profile-id">--</span>)</h3>
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cultivar</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">DAFB</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Size (mm)</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Logged</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Rows populated by JS --></tbody>
+                </table>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Firebase SDKs --><script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, query, orderBy, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        // import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // setLogLevel('Debug'); // Enable for debugging Firestore
+
+        // --- GLOBAL SETUP ---
+
+        const __app_id = typeof window.__app_id !== 'undefined' ? window.__app_id : 'default-fruit-tracker';
+        const firebaseConfig = typeof window.__firebase_config !== 'undefined' ? JSON.parse(window.__firebase_config) : {};
+        const __initial_auth_token = typeof window.__initial_auth_token !== 'undefined' ? window.__initial_auth_token : null;
+        
+        // NOTE: This hardcoded password is for simple demonstration access control only.
+        // The master password for testing is 'grow123'.
+        const MASTER_PASSWORD = 'grow123'; 
+
+        let db, auth, userId = null;
+        let profileId = null; 
+        let loggedMeasurements = [];
+        let chartInstance = null;
+        let unsubscribeSnapshot = null; 
+        
+        // Helper to calculate the minimum curve (90% of target)
+        const calculateMinCurve = (curve) => {
+            return curve.map(point => ({ 
+                dafb: point.dafb, 
+                // Calculate min size at 90% of target size, rounded to one decimal place
+                minSize: parseFloat((point.targetSize * 0.9).toFixed(1)) 
+            }));
+        };
+
+        // --- HARDCODED TARGET DATA (Cultivar-Specific Growth Curves) ---
+        
+        // NOTE: DAFB (Days After Full Bloom) and Target Size (mm)
+        const TARGET_DATA = {
+            'Fuji': {
+                type: 'Apple', // Added type
+                name: 'Fuji (Late Harvest)',
+                curve: [
+                    { dafb: 30, targetSize: 15 },
+                    { dafb: 50, targetSize: 30 },
+                    { dafb: 70, targetSize: 45 },
+                    { dafb: 90, targetSize: 60 },
+                    { dafb: 110, targetSize: 75 },
+                    { dafb: 130, targetSize: 85 },
+                ],
+                harvestDAFB: 130,
+                harvestTargetSize: 85
+            },
+            'Gala': {
+                type: 'Apple', // Added type
+                name: 'Gala (Early Harvest)',
+                curve: [
+                    { dafb: 30, targetSize: 18 },
+                    { dafb: 50, targetSize: 35 },
+                    { dafb: 70, targetSize: 50 },
+                    { dafb: 90, targetSize: 65 },
+                    { dafb: 100, targetSize: 72 },
+                ],
+                harvestDAFB: 100,
+                harvestTargetSize: 72
+            },
+            'Ambrosia': {
+                type: 'Apple', // Added type
+                name: 'Ambrosia (Medium Season)',
+                curve: [
+                    { dafb: 30, targetSize: 16 },
+                    { dafb: 50, targetSize: 32 },
+                    { dafb: 70, targetSize: 48 },
+                    { dafb: 90, targetSize: 62 },
+                    { dafb: 110, targetSize: 70 },
+                ],
+                harvestDAFB: 110,
+                harvestTargetSize: 70
+            },
+            'BBC': { // NEW Pear Data
+                type: 'Pear', // Added type
+                name: 'BBC (Pears)',
+                curve: [
+                    { dafb: 42, targetSize: 24.8 },
+                    { dafb: 49, targetSize: 28.5 },
+                    { dafb: 56, targetSize: 32.1 },
+                    { dafb: 63, targetSize: 35.7 },
+                    { dafb: 70, targetSize: 39.3 },
+                    { dafb: 77, targetSize: 42.8 },
+                    { dafb: 84, targetSize: 46.0 },
+                    { dafb: 91, targetSize: 49.2 },
+                    { dafb: 98, targetSize: 52.6 },
+                    { dafb: 105, targetSize: 56.0 },
+                    { dafb: 112, targetSize: 59.5 },
+                    { dafb: 119, targetSize: 63.0 },
+                    { dafb: 126, targetSize: 66.6 },
+                    { dafb: 133, targetSize: 70.3 },
+                ],
+                harvestDAFB: 133,
+                harvestTargetSize: 70.3
+            }
+        };
+
+        // ADDED: Calculate the minimum acceptable curve (90% of target) for all cultivars
+        Object.keys(TARGET_DATA).forEach(key => {
+            TARGET_DATA[key].minCurve = calculateMinCurve(TARGET_DATA[key].curve);
+        });
+        
+        // Expose global functions to the window object
+        window.TARGET_DATA = TARGET_DATA;
+        window.logMeasurement = logMeasurement;
+        window.renderChart = renderChart;
+        window.showView = showView;
+        window.setProfileId = setProfileId; 
+        window.logoutProfile = logoutProfile; 
+        window.isProfileSet = () => !!profileId; 
+        window.filterAndPopulateCultivars = filterAndPopulateCultivars; // Exposed new function
+
+        // --- FIREBASE INITIALIZATION & AUTH ---
+
+        async function initFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        // CHANGED: Use localStorage for persistent Profile ID across sessions
+                        const savedProfileId = localStorage.getItem('fruitTrackerProfileId');
+                        if (savedProfileId) {
+                            // Automatically set profile if found (for a seamless return experience)
+                            setProfileId(savedProfileId);
+                        } else {
+                            showView('login');
+                        }
+                    } else if (__initial_auth_token) {
+                         // Sign in with custom token if available
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        // Sign in anonymously if no custom token
+                        const anonUser = await signInAnonymously(auth);
+                        userId = anonUser.user.uid;
+                        showView('login');
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                showMessage(`Error: Failed to initialize application (${error.message}). Please check the console.`, 'error');
+            }
+        }
+
+        // --- PROFILE MANAGEMENT (UPDATED for Password) ---
+
+        function setProfileId(idFromStorage = null) {
+            const inputElement = document.getElementById('profile-id-input');
+            const passwordElement = document.getElementById('password-input'); 
+            let newProfileId = idFromStorage || inputElement.value.trim();
+            let password = passwordElement.value; 
+
+            if (!newProfileId) {
+                showMessage('Please enter a Profile ID.', 'error');
+                return;
+            }
+
+            // Only check password if not loading a previously saved ID from storage
+            if (!idFromStorage) {
+                if (password !== MASTER_PASSWORD) {
+                    // MODIFIED: Removed the master password from the error message
+                    showMessage('Incorrect password. Please try again.', 'error'); 
+                    passwordElement.value = ''; // Clear password on failure
+                    return;
+                }
+            }
+            
+            profileId = newProfileId;
+            // CHANGED: Use localStorage for persistent Profile ID across sessions
+            localStorage.setItem('fruitTrackerProfileId', profileId);
+            
+            // Update UI elements
+            document.getElementById('profile-id-display').textContent = profileId;
+            document.getElementById('table-profile-id').textContent = profileId;
+            document.getElementById('tab-navigation').classList.remove('hidden');
+            
+            // Clear password field after successful login
+            passwordElement.value = ''; 
+
+            // Start listening for data relevant to this new profile
+            setupDataListener();
+
+            // Switch to the main log view
+            showView('log');
+        }
+        
+        function logoutProfile() {
+             // 1. Clear profile state and session
+            profileId = null;
+            // CHANGED: Use localStorage for persistent Profile ID across sessions
+            localStorage.removeItem('fruitTrackerProfileId');
+
+            // 2. Stop the current data listener
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+                loggedMeasurements = [];
+            }
+            
+            // 3. Clear the chart and table
+            if (chartInstance) chartInstance.destroy();
+            document.getElementById('log-table-body').innerHTML = '';
+
+            // 4. Show the login screen and clear inputs
+            document.getElementById('tab-navigation').classList.add('hidden');
+            document.getElementById('profile-id-input').value = ''; 
+            document.getElementById('password-input').value = ''; 
+            showView('login');
+        }
+
+        // --- DATA MANAGEMENT (FIRESTORE) ---
+
+        const getCollectionRef = () => {
+            if (!db || !userId || !profileId) {
+                console.error("Database or User/Profile ID not ready.");
+                return null;
+            }
+            // Private data storage path now includes the user-defined profileId for segregation:
+            // /artifacts/{appId}/users/{userId}/profiles/{profileId}/measurements
+            return collection(db, 'artifacts', __app_id, 'users', userId, 'profiles', profileId, 'measurements');
+        };
+
+        function setupDataListener() {
+            const measurementsRef = getCollectionRef();
+            if (!measurementsRef) return;
+
+            // Stop the old listener if it exists
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+            }
+
+            // Query to fetch all data, ordered by timestamp descending
+            const q = query(measurementsRef, orderBy("timestamp", "desc"));
+
+            // Store the unsubscribe function
+            unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+                loggedMeasurements = [];
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    loggedMeasurements.push({
+                        id: doc.id,
+                        cultivar: data.cultivar,
+                        dafb: data.dafb,
+                        size: data.size,
+                        timestamp: data.timestamp ? data.timestamp.toDate() : new Date(),
+                    });
+                });
+                console.log(`Fetched ${loggedMeasurements.length} measurements for profile: ${profileId}`);
+                // Re-render chart and table whenever data updates
+                renderChart();
+                renderLogTable();
+            }, (error) => {
+                console.error("Error setting up data listener:", error);
+                showMessage('Error fetching measurements in real-time.', 'error');
+            });
+        }
+
+        async function logMeasurement() {
+            if (!profileId) {
+                showMessage('Please set a Profile ID first.', 'error');
+                return;
+            }
+
+            const cultivar = document.getElementById('cultivar-select').value;
+            const dafb = parseInt(document.getElementById('dafb-input').value);
+            const size = parseFloat(document.getElementById('size-input').value);
+
+            if (!cultivar || isNaN(dafb) || isNaN(size) || dafb <= 0 || size <= 0) {
+                showMessage('Please select a Cultivar and enter valid DAFB (>0) and Size (>0).', 'error');
+                return;
+            }
+
+            if (!TARGET_DATA[cultivar]) {
+                showMessage('Selected cultivar not found in target data.', 'error');
+                return;
+            }
+
+            try {
+                const measurementsRef = getCollectionRef();
+                if (!measurementsRef) throw new Error("Collection reference is null.");
+
+                await addDoc(measurementsRef, {
+                    cultivar,
+                    dafb,
+                    size,
+                    timestamp: new Date(),
+                    profileId: profileId 
+                });
+
+                showMessage(`Measurement logged for ${TARGET_DATA[cultivar].name} under profile ${profileId}!`, 'success');
+                // Clear inputs after success
+                document.getElementById('dafb-input').value = '';
+                document.getElementById('size-input').value = '';
+            } catch (error) {
+                console.error("Error logging measurement: ", error);
+                showMessage(`Error logging data: ${error.message}`, 'error');
+            }
+        }
+
+        // --- CHART & UI RENDERING ---
+        
+        // New function to populate the Cultivar selectors based on Fruit Type
+        function filterAndPopulateCultivars(view, fruitType) {
+            const selectCultivar = view === 'log' ? document.getElementById('cultivar-select') : document.getElementById('chart-cultivar-select');
+            
+            // Clear existing options
+            selectCultivar.innerHTML = '';
+            
+            const placeholder = document.createElement('option');
+            placeholder.value = "";
+            placeholder.textContent = "Select a Cultivar";
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            selectCultivar.appendChild(placeholder);
+            
+            const cultivarKeys = Object.keys(TARGET_DATA)
+                .filter(key => TARGET_DATA[key].type === fruitType);
+
+            cultivarKeys.forEach(key => {
+                const name = TARGET_DATA[key].name;
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = name;
+                selectCultivar.appendChild(option);
+            });
+            
+            // If the view is 'chart', re-render the chart after filtering
+            if (view === 'chart') {
+                // If there are cultivars, select the first one, otherwise destroy the chart
+                if (cultivarKeys.length > 0) {
+                    selectCultivar.value = cultivarKeys[0];
+                    renderChart();
+                } else {
+                    if (chartInstance) chartInstance.destroy();
+                }
+            }
+        }
+
+
+        // Modified to populate the new Fruit Type selectors first
+        function populateCultivarSelectors() {
+            const fruitTypes = [...new Set(Object.values(TARGET_DATA).map(data => data.type))];
+            const selectLogType = document.getElementById('fruit-type-select-log');
+            const selectChartType = document.getElementById('fruit-type-select-chart');
+            
+            // Clear existing options
+            selectLogType.innerHTML = '';
+            selectChartType.innerHTML = '';
+
+            // Add placeholder
+            const placeholder = document.createElement('option');
+            placeholder.value = "";
+            placeholder.textContent = "Select Fruit Type";
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            selectLogType.appendChild(placeholder.cloneNode(true));
+            selectChartType.appendChild(placeholder.cloneNode(true));
+
+            // Populate Fruit Type selectors
+            fruitTypes.forEach(type => {
+                const optionLog = document.createElement('option');
+                optionLog.value = type;
+                optionLog.textContent = type;
+                selectLogType.appendChild(optionLog);
+
+                const optionChart = document.createElement('option');
+                optionChart.value = type;
+                optionChart.textContent = type;
+                selectChartType.appendChild(optionChart);
+            });
+            
+            // Automatically select the first type and populate cultivars
+            if (fruitTypes.length > 0) {
+                const defaultType = fruitTypes[0];
+                selectLogType.value = defaultType;
+                selectChartType.value = defaultType;
+                
+                // Initialize the cultivar dropdowns with the default type
+                filterAndPopulateCultivars('log', defaultType);
+                filterAndPopulateCultivars('chart', defaultType);
+            }
+        }
+
+        function renderChart() {
+            const cultivarKey = document.getElementById('chart-cultivar-select').value;
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            
+            if (!cultivarKey || !TARGET_DATA[cultivarKey]) {
+                if (chartInstance) chartInstance.destroy();
+                return;
+            }
+
+            const cultivarData = TARGET_DATA[cultivarKey];
+            
+            // Filter actual measurements for the selected cultivar
+            const actualData = loggedMeasurements
+                .filter(m => m.cultivar === cultivarKey)
+                .map(m => ({ x: m.dafb, y: m.size }))
+                // Sort by DAFB for correct line drawing
+                .sort((a, b) => a.x - b.x);
+
+            // Target data for the line chart (Main Curve)
+            const targetData = cultivarData.curve.map(c => ({ x: c.dafb, y: c.targetSize }));
+
+            // ADDED: Minimum Size data for the chart
+            const minData = cultivarData.minCurve.map(c => ({ x: c.dafb, y: c.minSize }));
+
+            // Destroy existing chart instance if it exists
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Create new chart instance
+            chartInstance = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: `${cultivarData.name} Target Size (mm)`,
+                            data: targetData,
+                            backgroundColor: 'rgba(52, 152, 219, 0.7)', // Blue
+                            borderColor: 'rgba(52, 152, 219, 1)',
+                            pointRadius: 2, 
+                            borderWidth: 1.5, 
+                            showLine: true,
+                            tension: 0.3,
+                        },
+                        // ADDED: Minimum Acceptable Size Dataset
+                        {
+                            label: `Minimum Acceptable Size (mm)`, 
+                            data: minData,
+                            backgroundColor: 'rgba(230, 126, 34, 1)', // Orange/Warning Color
+                            borderColor: 'rgba(230, 126, 34, 1)',
+                            pointRadius: 0, // No points on the minimum line
+                            borderWidth: 1.5, 
+                            borderDash: [5, 5], // Dashed line for distinction
+                            showLine: true,
+                            tension: 0.3,
+                        },
+                        {
+                            label: `Logged Size (${profileId}) (mm)`,
+                            data: actualData,
+                            backgroundColor: 'rgba(16, 185, 129, 1)', // Emerald
+                            borderColor: 'rgba(16, 185, 129, 0.5)',
+                            pointRadius: 3, 
+                            borderWidth: 1.5, 
+                            showLine: true, 
+                            fill: false,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            title: {
+                                display: true,
+                                text: 'Days After Full Bloom (DAFB)',
+                                font: { size: 14, weight: 'bold' }
+                            },
+                            min: 0,
+                            max: Math.max(...targetData.map(d => d.x)) + 10,
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Fruit Diameter (mm)',
+                                font: { size: 14, weight: 'bold' }
+                            },
+                            min: 0,
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += `${context.parsed.y.toFixed(1)} mm at DAFB ${context.parsed.x}`;
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderLogTable() {
+            const tableBody = document.getElementById('log-table-body');
+            tableBody.innerHTML = '';
+            
+            // Display only the last 10 entries
+            const recentEntries = loggedMeasurements.slice(0, 10); 
+
+            if (recentEntries.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">No measurements logged yet for profile ${profileId}.</td></tr>`;
+                return;
+            }
+
+            recentEntries.forEach(m => {
+                const row = tableBody.insertRow();
+                const formattedDate = m.timestamp.toLocaleDateString() + ' ' + m.timestamp.toLocaleTimeString();
+
+                row.insertCell().textContent = TARGET_DATA[m.cultivar]?.name || m.cultivar;
+                row.insertCell().textContent = m.dafb;
+                row.insertCell().textContent = m.size.toFixed(1);
+                row.insertCell().textContent = formattedDate;
+            });
+        }
+
+        function showMessage(text, type) {
+            const box = document.getElementById('message-box');
+            box.textContent = text;
+            box.className = `p-4 mb-6 text-sm card border text-center`;
+            
+            if (type === 'success') {
+                box.classList.add('border-green-400', 'bg-green-50', 'text-green-700');
+            } else if (type === 'error') {
+                box.classList.add('border-red-400', 'bg-red-50', 'text-red-700');
+            }
+            box.classList.remove('hidden');
+
+            setTimeout(() => {
+                box.classList.add('hidden');
+            }, 5000);
+        }
+
+        function showView(viewId) {
+            document.getElementById('view-login').classList.add('hidden');
+            document.getElementById('view-log').classList.add('hidden');
+            document.getElementById('view-chart').classList.add('hidden');
+
+            // Hide tab navigation if not logged in
+            if (viewId !== 'login') {
+                document.getElementById('tab-navigation').classList.remove('hidden');
+            } else {
+                document.getElementById('tab-navigation').classList.add('hidden');
+            }
+
+            // Remove active class from all tab buttons
+            const logBtn = document.getElementById('tab-log-btn');
+            const chartBtn = document.getElementById('tab-chart-btn');
+            if (logBtn) logBtn.classList.remove('active');
+            if (chartBtn) chartBtn.classList.remove('active');
+
+            // Show the requested view
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            
+            // Set active class on the corresponding button, defaulting to log if not chart
+            if (viewId === 'log') {
+                if (logBtn) logBtn.classList.add('active');
+            } else if (viewId === 'chart') {
+                if (chartBtn) chartBtn.classList.add('active');
+                renderChart();
+            }
+        }
+
+        // --- APP STARTUP ---
+        window.onload = () => {
+            initFirebase();
+            // Call the modified function to populate both type and cultivar selectors
+            populateCultivarSelectors(); 
+            // Start on the login view, Firebase will handle state restoration
+            showView('login'); 
+        };
+
+    </script>
+</body>
+</html>
